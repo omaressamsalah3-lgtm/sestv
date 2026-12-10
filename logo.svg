@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff1cf"/><stop offset="0.45" stop-color="#f3c874"/><stop offset="1" stop-color="#b3802f"/>
+    </linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14172a"/><stop offset="1" stop-color="#05060c"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.4" r="0.6">
+      <stop offset="0" stop-color="#6d5bff" stop-opacity="0.55"/><stop offset="1" stop-color="#6d5bff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="8"/></filter>
+  </defs>
+  <rect width="512" height="512" rx="128" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="128" fill="url(#halo)"/>
+  <circle cx="256" cy="256" r="158" fill="none" stroke="url(#g)" stroke-opacity="0.35" stroke-width="2"/>
+  <g transform="translate(256 256)">
+    <circle r="132" fill="none" stroke="url(#g)" stroke-width="8"/>
+    <circle r="150" fill="none" stroke="url(#g)" stroke-width="1.5" stroke-opacity="0.35"/>
+    <g><circle cx="92.0" cy="0.0" r="17" fill="#05060c" stroke="#f3c874" stroke-opacity="0.45" stroke-width="2"/><circle cx="46.0" cy="79.7" r="17" fill="#05060c" stroke="#f3c874" stroke-opacity="0.45" stroke-width="2"/><circle cx="-46.0" cy="79.7" r="17" fill="#05060c" stroke="#f3c874" stroke-opacity="0.45" stroke-width="2"/><circle cx="-92.0" cy="0.0" r="17" fill="#05060c" stroke="#f3c874" stroke-opacity="0.45" stroke-width="2"/><circle cx="-46.0" cy="-79.7" r="17" fill="#05060c" stroke="#f3c874" stroke-opacity="0.45" stroke-width="2"/><circle cx="46.0" cy="-79.7" r="17" fill="#05060c" stroke="#f3c874" stroke-opacity="0.45" stroke-width="2"/></g>
+    <circle r="56" fill="#05060c" stroke="url(#g)" stroke-width="5"/>
+    <path d="M-15 -29 L34 0 L-15 29 Z" fill="url(#g)"/>
+  </g>
+  <g fill="url(#g)">
+    <path d="M392 96 l10 26 26 10 -26 10 -10 26 -10 -26 -26 -10 26 -10 z" opacity="0.9"/>
+  </g>
+  <rect x="56" y="56" width="400" height="400" rx="88" fill="none" stroke="url(#g)" stroke-opacity="0.22"/>
+</svg>

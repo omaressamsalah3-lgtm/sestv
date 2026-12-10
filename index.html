@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-accent="gold">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SES TV — تجربة مشاهدة عصرية</title>
+  <meta name="description" content="SES TV — منصة سينمائية عالمية لمشاهدة أحدث الأفلام والمسلسلات والأنمي بجودة عالية، مع بحث فوري، قوائم مشاهدة، ومشغل سينمائي فاخر.">
+  <meta name="keywords" content="أفلام, مسلسلات, مشاهدة أفلام, أنمي, سينما, SES TV, SES TV, movies, series">
+  <meta name="author" content="Nova AI">
+  <meta name="theme-color" content="#050505">
+  <meta name="color-scheme" content="dark light">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SES TV">
+  <meta property="og:title" content="SES TV — أساطير الشاشة بين يديك">
+  <meta property="og:description" content="أحدث الأفلام والمسلسلات والأنمي في تجربة سينمائية فاخرة. ابحث، شاهد، واجمع قائمتك الخاصة.">
+  <meta property="og:image" content="/assets/img/og-cover.jpg">
+  <meta property="og:locale" content="ar_AR">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="SES TV">
+  <meta name="twitter:description" content="أساطير الشاشة، بين يديك.">
+  <meta name="twitter:image" content="/assets/img/og-cover.jpg">
+
+  <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg">
+  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.plyr.io/3.7.8/plyr.css">
+  <link rel="preload" as="image" href="/assets/img/hero-cover.svg" fetchpriority="high">
+  <link rel="stylesheet" href="/assets/css/main.css?v=ses-tv-mono-20261210">
+
+  <script>
+    // MySeed API integration
+    window.MYSEED = {
+      API: "/api/index?route=",
+      async categories(type = "movie") {
+        const res = await fetch(`${this.API}myseed-categories&type=${type}`);
+        return await res.json();
+      },
+      async list(type, cat, page = 1) {
+        const res = await fetch(`${this.API}myseed-list&type=${type}&cat=${encodeURIComponent(cat)}&page=${page}`);
+        return await res.json();
+      },
+      async search(type, q) {
+        const res = await fetch(`${this.API}myseed-search&type=${type}&q=${encodeURIComponent(q)}`);
+        return await res.json();
+      },
+      async series(url) {
+        const res = await fetch(`${this.API}myseed-series&url=${encodeURIComponent(url)}`);
+        return await res.json();
+      },
+      async resolve(url) {
+        const res = await fetch(`${this.API}myseed-resolve&url=${encodeURIComponent(url)}`);
+        return await res.json();
+      }
+    };
+
+    // MySeed search button handler
+    window.myseedSearchGo = async function() {
+      const q = document.getElementById("searchInput").value.trim();
+      if (!q) return;
+      const data = await MYSEED.search("movie", q);
+      if (!data || !Array.isArray(data) || data.length === 0) {
+        toast("لا توجد نتائج للبحث", "info", "info");
+        return;
+      }
+      // Convert MySeed items to Nova format and show results
+      const items = data.map((it) => ({
+        id: it.id,
+        title: it.title,
+        poster: it.poster,
+        year: it.year,
+        type: it.type,
+        quality: "",
+        rating: 0,
+        genres: [],
+        story: "",
+        realid: it.id,
+      }));
+      // Store in search state and display
+      state.search.server = items;
+      state.search.degraded = false;
+      register(items);
+      state.search.cache.set(normaliseText(q), items);
+      const grid = $("#searchGrid");
+      if (!grid) return;
+      grid.innerHTML = items.map((item) => `
+        <article class="search-item" data-open="${esc(item.id)}" tabindex="0" role="button" data-id="${esc(item.id)}">
+          <span class="search-thumb">
+            <img src="${item.poster ? proxyImage(item.poster, 200) : posterFallback(item.title)}" alt="${esc(item.title)}" loading="lazy">
+            ${item.quality ? `<span class="search-quality">${esc(String(item.quality).replace(/\s*(WEB-?DL|BluRay|HDTV)\s*/i, "").trim() || item.quality)}</span>` : ""}
+          </span>
+          <span class="search-copy">
+            <span class="search-name">${esc(item.title)}</span>
+            <span class="search-meta">
+              ${item.year ? `<span>${esc(item.year)}</span>` : ""}
+              ${item.type ? `<span>${t(isSeries(item) ? "meta.series" : "meta.movie")}</span>` : ""}
+            </span>
+          </span>
+          <span class="search-side">
+            <button class="search-save ${state.list.some((e) => String(e.id) === String(item.id)) ? "is-added" : ""}" data-save="${esc(item.id)}" aria-label="حفظ">${icon(state.list.some((e) => String(e.id) === String(item.id)) ? "check" : "plus")}</button>
+            <span class="search-go">${icon("play")}<span>${state.lang === "ar" ? "مشاهدة" : "Watch"}</span></span>
+          </span>
+        </article>`).join("");
+      $("#searchResults").hidden = false;
+      $("#searchIdle").hidden = true;
+      $("#searchEmpty").hidden = true;
+      $("#searchDegraded").hidden = true;
+      $("#searchCount").textContent = `${items.length} ${t("count.results")}`;
+      $$("#searchGrid .search-item:not(.skeleton-card)").forEach((row) => row.classList.add("card-in"));
+      wireImages(grid);
+    };
+  </script>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "SES TV",
+    "alternateName": "SES TV",
+    "url": "/",
+    "description": "منصة سينمائية لمشاهدة الأفلام والمسلسلات والأنمي",
+    "inLanguage": "ar",
+    "potentialAction": {
+      "@type": "SearchAction",
+      "target": "/?q={search_term_string}",
+      "query-input": "required name=search_term_string"
+    },
+    "creator": { "@type": "Organization", "name": "Nova AI" }
+  }
+  </script>
+</head>
+<body>
+
+<!-- ═══════════ Atmosphere ═══════════ -->
+<div class="grain" aria-hidden="true"></div>
+<div class="aurora" aria-hidden="true">
+  <span class="aurora-1"></span>
+  <span class="aurora-2"></span>
+  <span class="aurora-3"></span>
+</div>
+
+<a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
+
+<!-- ═══════════ SVG icon sprite ═══════════ -->
+<svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.14-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z" fill="currentColor"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 4.4a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6ZM13.5 17h-3v-1.6h.8v-3.9h-.8v-1.6h2.2v5.5h.8V17Z" fill="currentColor"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5Z" fill="currentColor"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m9.55 18-6.2-6.2 1.42-1.4 4.78 4.77L19.1 5.6l1.4 1.42L9.55 18Z" fill="currentColor"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2.6 2.94 5.96 6.58.96-4.76 4.64 1.12 6.55L12 17.61l-5.88 3.1 1.12-6.55L2.48 9.52l6.58-.96L12 2.6Z" fill="currentColor"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path d="M10.5 3a7.5 7.5 0 0 1 5.96 12.05l4.75 4.75-1.42 1.42-4.75-4.75A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z" fill="currentColor"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><path d="M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm1 2v2h2V5H5Zm12 0v2h2V5h-2ZM5 9v2h2V9H5Zm12 0v2h2V9h-2ZM5 13v2h2v-2H5Zm12 0v2h2v-2h-2ZM5 17v2h2v-2H5Zm12 0v2h2v-2h-2ZM9 5v14h6V5H9Z" fill="currentColor"/></symbol>
+    <symbol id="i-tv" viewBox="0 0 24 24"><path d="M3 6h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Zm1 2v9h16V8H4Zm4.4-8 3.1 3.1L14.6 0 16 1.4 12.5 5 9 1.4 8.4 2Z" fill="currentColor"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 2l1.9 5.1L19 9l-5.1 1.9L12 16l-1.9-5.1L5 9l5.1-1.9L12 2Zm7 12 .95 2.55L22.5 17.5l-2.55.95L19 21l-.95-2.55L15.5 17.5l2.55-.95L19 14ZM5 15l.7 1.8L7.5 17.5l-1.8.7L5 20l-.7-1.8L2.5 17.5l1.8-.7L5 15Z" fill="currentColor"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.7 15.6A9 9 0 0 1 8.4 3.3a9 9 0 1 0 12.3 12.3Z" fill="currentColor"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 2s5 5.2 5 9a5 5 0 0 1-10 0c0-1.1.4-2.2 1-3.1.2 1.6 1.1 2.6 2 2.6 1.3 0 2-1.2 2-2.6C12 6.3 12 4.2 12 2Zm0 20a7 7 0 0 0 7-7c0-1.3-.3-2.5-.9-3.7.1 2.7-1.6 4.7-3.6 4.7-1.5 0-2.5-1-2.7-2.1-.7 1.1-1.1 2.4-1.1 3.8A4.3 4.3 0 0 1 12 22Z" fill="currentColor"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 2h12a1 1 0 0 1 1 1v19l-7-4.2L5 22V3a1 1 0 0 1 1-1Zm1 2v15.1l5-3 5 3V4H7Z" fill="currentColor"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6.4 4.99 5.6 5.6 5.6-5.6 1.41 1.41-5.6 5.6 5.6 5.6-1.41 1.41-5.6-5.6-5.6 5.6-1.41-1.41 5.6-5.6-5.6-5.6L6.4 5Z" fill="currentColor"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9.3 5.3 1.4-1.4 8.1 8.1-8.1 8.1-1.4-1.4 6.7-6.7-6.7-6.7Z" fill="currentColor"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m14.7 5.3-1.4-1.4L5.2 12l8.1 8.1 1.4-1.4L8 12l6.7-6.7Z" fill="currentColor"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M11 3h2v9.3l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4L11 12.3V3ZM4 19h16v2H4v-2Z" fill="currentColor"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M18 2a3 3 0 1 1 0 6 3 3 0 0 1-2.5-1.3l-6.4 3.4a3 3 0 0 1 0 1.8l6.4 3.4A3 3 0 1 1 18 22a3 3 0 0 1-2.9-2.2l-6.5-3.5a3 3 0 1 1 0-4.6l6.5-3.5A3 3 0 0 1 18 2Z" fill="currentColor"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><path d="M8 2h10a2 2 0 0 1 2 2v12h-2V4H8V2ZM4 6h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm0 2v12h10V8H4Z" fill="currentColor"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 4 4.5 11.5l1.4 1.4L11 7.3V20h2V7.3l5.1 5.6 1.4-1.4L12 4Z" fill="currentColor"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0 0 20c1.7 0 2.4-1.1 2.4-2.2 0-1-.6-1.7-.6-2.5 0-1 .8-1.8 1.9-1.8H17a5 5 0 0 0 5-5C22 5.4 17.5 2 12 2Zm-5 9a1.6 1.6 0 1 1 0-3.2A1.6 1.6 0 0 1 7 11Zm3-4a1.6 1.6 0 1 1 0-3.2A1.6 1.6 0 0 1 10 7Zm4 0a1.6 1.6 0 1 1 0-3.2A1.6 1.6 0 0 1 14 7Zm3.5 4a1.6 1.6 0 1 1 0-3.2 1.6 1.6 0 0 1 0 3.2Z" fill="currentColor"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm7.9 9h-3.2a15.6 15.6 0 0 0-1.5-6.2A8 8 0 0 1 19.9 11ZM12 4.3c.9 1.3 1.8 3.5 2.1 6.7H9.9c.3-3.2 1.2-5.4 2.1-6.7ZM9.1 13h5.8c-.2 2.9-1 4.8-1.9 6.1L12 21l-1-1.9c-.9-1.3-1.7-3.2-1.9-6.1Zm-1-8.2A15.6 15.6 0 0 0 6.6 11H4.1a8 8 0 0 1 4-6.2ZM4.1 13h2.5a15.6 15.6 0 0 0 1.5 6.2A8 8 0 0 1 4.1 13Zm11.3 6.2a15.6 15.6 0 0 0 1.5-6.2h3.2a8 8 0 0 1-4.7 6.2Z" fill="currentColor"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 3h7v7H4V3Zm2 2v3h3V5H6Zm7-2h7v7h-7V3Zm2 2v3h3V5h-3Zm-10 9h7v7H4v-7Zm2 2v3h3v-3H6Zm7-2h7v7h-7v-7Zm2 2v3h3v-3h-3Z" fill="currentColor"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M12 3 2 11.5 3.4 13 4 12.5V21h7v-5h2v5h7v-8.5l.6.5 1.4-1.5L12 3Zm6 16h-3v-5H9v5H6v-9.2L12 5.4l6 4.4V19Z" fill="currentColor"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 10-10A10 10 0 0 0 12 2Zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm1-13h-2v6l5 3 1-1.7-4-2.3V7Z" fill="currentColor"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 3h7v7h-2V6.4l-8.3 8.3-1.4-1.4L17.6 5H14V3ZM5 5h6v2H7v10h10v-4h2v6H5V5Z" fill="currentColor"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16 3h5v5h-2V6.4l-3.3 3.3-1.4-1.4L17.6 5H16V3ZM3 6h4.5c.8 0 1.5.4 2 1l7.4 10c.2.3.4.4.7.4H21v2h-3.4c-.8 0-1.5-.4-2-1L8.2 8.4c-.2-.3-.5-.4-.7-.4H3V6Zm13 10.3 1.4 1.4L16 19.6V21h5v-5h-2v1.6l-1.6-1.3h-1.4ZM3 16h4.5c.3 0 .5-.1.7-.3l2.1-2.8 1.2 1.6-1.8 2.4c-.5.7-1.2 1.1-2.2 1.1H3v-2Z" fill="currentColor"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3.5 3.5 0 0 0-3.5 3.5v6a3.5 3.5 0 0 0 7 0v-6A3.5 3.5 0 0 0 12 2Zm1.5 9.5a1.5 1.5 0 0 1-3 0v-6a1.5 1.5 0 0 1 3 0v6ZM5 11h2a5 5 0 0 0 10 0h2a7 7 0 0 1-6 6.92V21h3v2H8v-2h3v-3.08A7 7 0 0 1 5 11Z" fill="currentColor"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" fill="currentColor"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M19.4 13a7.7 7.7 0 0 0 0-2l2-1.5-2-3.4-2.4 1a7.8 7.8 0 0 0-1.7-1L15 3h-4l-.4 3.1a7.8 7.8 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.5a7.7 7.7 0 0 0 0 2l-2 1.5 2 3.4 2.4-1a7.8 7.8 0 0 0 1.7 1L11 21h4l.4-3.1a7.8 7.8 0 0 0 1.7-1l2.4 1 2-3.4-2.1-1.5ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z" fill="currentColor"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 64 64"><circle cx="32" cy="32" r="21" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="32" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M29 25 39 32 29 39Z" fill="currentColor"/><circle cx="32" cy="11" r="2.6" fill="currentColor"/><circle cx="32" cy="53" r="2.6" fill="currentColor"/><circle cx="11" cy="32" r="2.6" fill="currentColor"/><circle cx="53" cy="32" r="2.6" fill="currentColor"/></symbol>
+  </defs>
+</svg>
+
+<!-- ═══════════ Header ═══════════ -->
+<header class="topbar" id="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/" data-nav="home" aria-label="SES TV — الرئيسية">
+      <span class="brand-mark"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#i-logo"/></svg></span>
+      <span class="brand-word"><strong>SES</strong><em>TV</em></span>
+    </a>
+
+    <nav class="mainnav" aria-label="التنقل الرئيسي">
+      <button class="navlink is-active" data-nav="home" data-i18n="nav.home">الرئيسية</button>
+      <button class="navlink" data-nav="movies" data-i18n="nav.movies">أفلام</button>
+      <button class="navlink" data-nav="series" data-i18n="nav.series">مسلسلات</button>
+      <button class="navlink" data-nav="browse" data-i18n="nav.browse">تصفّح</button>
+      <button class="navlink" data-nav="list" data-i18n="nav.list">قائمتي</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <button class="iconbtn search-open" aria-label="بحث" title="بحث (Ctrl K)">
+        <svg class="ico"><use href="#i-search"/></svg>
+        <span class="search-hint" data-i18n="search.short">بحث</span>
+        <kbd class="kbd">⌘K</kbd>
+      </button>
+      <button class="iconbtn" id="langBtn" aria-label="تغيير اللغة" title="Language">
+        <svg class="ico"><use href="#i-globe"/></svg>
+        <span class="tiny-label" id="langLabel">EN</span>
+      </button>
+      <button class="iconbtn" id="randomBtn" aria-label="فاجئني بفيلم" title="فاجئني">
+        <svg class="ico"><use href="#i-shuffle"/></svg>
+      </button>
+      <button class="iconbtn" id="settingsBtn" aria-label="الإعدادات" title="الإعدادات"><svg class="ico"><use href="#i-settings"/></svg></button>
+      <button class="iconbtn list-open" aria-label="قائمتي" title="قائمتي">
+        <svg class="ico"><use href="#i-bookmark"/></svg>
+        <span class="count-badge" id="listCount" hidden>0</span>
+      </button>
+    </div>
+  </div>
+  <div class="topbar-glow" aria-hidden="true"></div>
+</header>
+
+<main id="main">
+
+  <!-- ═══════════ Hero ═══════════ -->
+  <section class="hero" id="hero" aria-label="عرض مميز">
+    <div class="hero-media" aria-hidden="true">
+      <img id="heroBg" src="/assets/img/hero-cover.svg" alt="" fetchpriority="high">
+      <div class="hero-tint"></div>
+      <div class="hero-beam"></div>
+    </div>
+
+    <div class="hero-shell">
+      <div class="hero-copy">
+        <div class="eyebrow">
+          <span class="eyebrow-dot"></span>
+          <span data-i18n="hero.eyebrow">عرض نوفا الأول</span>
+          <span class="eyebrow-sep"></span>
+          <span id="heroCounter" class="eyebrow-count">01 / 06</span>
+        </div>
+
+        <h1 class="hero-title" id="heroTitle">أساطير الشاشة، بين يديك</h1>
+
+        <div class="hero-meta" id="heroMeta">
+          <span class="meta-chip rating"><svg class="ico"><use href="#i-star"/></svg> <b>9.0</b></span>
+          <span class="meta-chip">2026</span>
+          <span class="meta-chip quality">4K</span>
+          <span class="meta-chip type">فيلم</span>
+        </div>
+
+        <p class="hero-story" id="heroStory">تجربة سينمائية عالمية: آلاف الأفلام والمسلسلات والأنمي، بحث فوري، ومشغل فاخر بجودة عالية — كل ما تحتاجه لليلة سينما لا تُنسى.</p>
+
+        <div class="hero-cta">
+          <button class="btn btn-primary" id="heroPlay">
+            <svg class="ico"><use href="#i-play"/></svg>
+            <span data-i18n="btn.watch">مشاهدة الآن</span>
+          </button>
+          <button class="btn btn-ghost" id="heroInfo">
+            <svg class="ico"><use href="#i-info"/></svg>
+            <span data-i18n="btn.details">التفاصيل</span>
+          </button>
+          <button class="btn btn-icon" id="heroAdd" aria-label="أضف إلى قائمتي" title="أضف إلى قائمتي">
+            <svg class="ico"><use href="#i-plus"/></svg>
+          </button>
+        </div>
+
+        <div class="hero-nav">
+          <button class="circle-btn" id="heroPrev" aria-label="السابق"><svg class="ico"><use href="#i-chevron-right"/></svg></button>
+          <div class="hero-dots" id="heroDots" role="tablist" aria-label="شرائح العرض"></div>
+          <button class="circle-btn" id="heroNext" aria-label="التالي"><svg class="ico"><use href="#i-chevron-left"/></svg></button>
+        </div>
+      </div>
+
+      <aside class="hero-art" aria-hidden="true">
+        <div class="poster-frame" id="heroPosterFrame">
+          <img id="heroPoster" src="/assets/img/brand-poster.svg" alt="">
+          <span class="poster-gloss"></span>
+          <span class="poster-tag" id="heroPosterTag">NOVA</span>
+        </div>
+        <div class="floating-card">
+          <span class="fc-label" data-i18n="hero.fc">متوفر الآن</span>
+          <strong id="heroFcTitle">SES TV</strong>
+          <span class="fc-sub" id="heroFcSub">أساطير الشاشة</span>
+        </div>
+      </aside>
+    </div>
+
+    <div class="hero-scroll" aria-hidden="true"><span></span></div>
+  </section>
+
+  <!-- ═══════════ Top 10 ═══════════ -->
+  <section class="section top10-section" id="top10Section" hidden>
+    <header class="section-head">
+      <div class="section-titles">
+        <span class="kicker"><svg class="ico"><use href="#i-flame"/></svg> <span data-i18n="top.kicker">الأعلى هذا الأسبوع</span></span>
+        <h2 class="section-title" data-i18n="top.title">TOP 10<span class="title-dot">.</span></h2>
+      </div>
+    </header>
+    <div class="top10-track" id="top10Track"></div>
+  </section>
+
+  <!-- ═══════════ Continue watching ═══════════ -->
+  <section class="section rail home-continue" id="homeContinue" hidden>
+    <div class="rail-head">
+      <div class="rail-title-wrap">
+        <span class="rail-icon"><svg class="ico"><use href="#i-clock"/></svg></span>
+        <div class="rail-titles">
+          <h2 class="rail-title" data-i18n="list.continue">متابعة المشاهدة</h2>
+          <div class="rail-sub">تابع من حيث توقفت بالضبط</div>
+        </div>
+      </div>
+    </div>
+    <div class="continue-track" id="homeContinueTrack"></div>
+  </section>
+
+  <!-- ═══════════ Category chips ═══════════ -->
+  <section class="section chip-section" aria-label="التصنيفات">
+    <div class="chip-row" id="chipRow"></div>
+  </section>
+
+  <!-- ═══════════ Rails ═══════════ -->
+  <div id="rows"></div>
+
+  <!-- ═══════════ Browse grid ═══════════ -->
+  <section class="section browse" id="browse">
+    <header class="section-head browse-head">
+      <div class="section-titles">
+        <span class="kicker"><svg class="ico"><use href="#i-grid"/></svg> <span data-i18n="browse.kicker">مكتبة نوفا</span></span>
+        <h2 class="section-title" id="browseTitle">اكتشف العالم<span class="title-dot">.</span></h2>
+      </div>
+      <div class="browse-tools">
+        <div class="segmented" id="typeFilter" role="tablist" aria-label="نوع المحتوى">
+          <button class="seg is-active" data-type="all" data-i18n="filter.all">الكل</button>
+          <button class="seg" data-type="movie" data-i18n="filter.movies">أفلام</button>
+          <button class="seg" data-type="series" data-i18n="filter.series">مسلسلات</button>
+        </div>
+        <label class="select-wrap">
+          <svg class="ico"><use href="#i-film"/></svg>
+          <select id="categorySelect" aria-label="التصنيف"></select>
+        </label>
+        <label class="select-wrap">
+          <svg class="ico"><use href="#i-sparkles"/></svg>
+          <select id="sortSelect" aria-label="الترتيب">
+            <option value="latest" data-i18n="sort.latest">الأحدث</option>
+            <option value="rating" data-i18n="sort.rating">الأعلى تقييماً</option>
+            <option value="year" data-i18n="sort.year">سنة الإصدار</option>
+            <option value="title" data-i18n="sort.title">أبجدياً</option>
+          </select>
+        </label>
+      </div>
+    </header>
+
+    <div class="result-strip">
+      <span class="result-count" id="resultCount"></span>
+      <span class="api-status" id="apiStatus" hidden><span class="pulse-dot"></span><span data-i18n="status.live">مباشر</span></span>
+    </div>
+
+    <div class="grid" id="grid" aria-live="polite"></div>
+
+    <div class="grid-loader" id="gridLoader" hidden>
+      <div class="spinner"></div>
+      <span data-i18n="loading.more">جارٍ تحميل المزيد…</span>
+    </div>
+    <div class="grid-empty" id="gridEmpty" hidden>
+      <span class="empty-orb"><svg class="ico"><use href="#i-search"/></svg></span>
+      <h3 data-i18n="empty.title">لا توجد نتائج</h3>
+      <p data-i18n="empty.text">جرّب كلمة بحث أخرى أو غيّر التصنيف.</p>
+    </div>
+    <div class="grid-end" id="gridEnd" hidden>
+      <span data-i18n="end.text">وصلت إلى نهاية المكتبة — استمتع بالعرض</span>
+    </div>
+    <div class="load-more-wrap">
+      <button class="btn btn-ghost" id="loadMore" hidden>
+        <svg class="ico"><use href="#i-plus"/></svg>
+        <span data-i18n="btn.more">تحميل المزيد</span>
+      </button>
+    </div>
+    <div id="gridSentinel" aria-hidden="true"></div>
+  </section>
+
+  <!-- ═══════════ My list ═══════════ -->
+  <section class="section mylist" id="myList" hidden>
+    <header class="section-head">
+      <div class="section-titles">
+        <span class="kicker"><svg class="ico"><use href="#i-bookmark"/></svg> <span data-i18n="list.kicker">محفوظاتك</span></span>
+        <h2 class="section-title" data-i18n="list.title">قائمتي<span class="title-dot">.</span></h2>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="clearList" data-i18n="list.clear">إفراغ القائمة</button>
+    </header>
+    <div class="continue-wrap" id="continueWrap" hidden>
+      <h3 class="mini-title" data-i18n="list.continue">متابعة المشاهدة</h3>
+      <div class="continue-track" id="continueTrack"></div>
+    </div>
+    <div class="grid" id="listGrid"></div>
+    <div class="grid-empty" id="listEmpty">
+      <span class="empty-orb"><svg class="ico"><use href="#i-bookmark"/></svg></span>
+      <h3 data-i18n="list.emptyTitle">قائمتك فارغة</h3>
+      <p data-i18n="list.emptyText">اضغط علامة الحفظ على أي فيلم أو مسلسل ليظهر هنا.</p>
+      <button class="btn btn-primary btn-sm" data-nav="browse" data-i18n="list.discover">اكتشف الآن</button>
+    </div>
+  </section>
+
+  <!-- ═══════════ Promise band ═══════════ -->
+  <section class="section promise-band">
+    <div class="promise-grid">
+      <article class="promise">
+        <span class="promise-ico"><svg class="ico"><use href="#i-sparkles"/></svg></span>
+        <h3 data-i18n="promise.1t">مختارات بذوق سينمائي</h3>
+        <p data-i18n="promise.1d">مكتبة تُحدَّث يومياً بأحدث الأفلام والمسلسلات من كل أنحاء العالم.</p>
+      </article>
+      <article class="promise">
+        <span class="promise-ico"><svg class="ico"><use href="#i-play"/></svg></span>
+        <h3 data-i18n="promise.2t">مشغل سينمائي فاخر</h3>
+        <p data-i18n="promise.2d">جودة عالية، تشغيل سلس على كل الأجهزة، ودعم كامل للشاشات الكبيرة.</p>
+      </article>
+      <article class="promise">
+        <span class="promise-ico"><svg class="ico"><use href="#i-bookmark"/></svg></span>
+        <h3 data-i18n="promise.3t">قائمتك تنتظرك</h3>
+        <p data-i18n="promise.3d">احفظ أعمالك المفضلة وتابع من حيث توقفت، على أي جهاز.</p>
+      </article>
+      <article class="promise">
+        <span class="promise-ico"><svg class="ico"><use href="#i-globe"/></svg></span>
+        <h3 data-i18n="promise.4t">تجربة عربية عالمية</h3>
+        <p data-i18n="promise.4d">واجهة عربية أنيقة بمعايير عالمية، مع إمكانية التبديل للإنجليزية.</p>
+      </article>
+    </div>
+  </section>
+
+</main>
+
+<!-- ═══════════ Footer ═══════════ -->
+<footer class="footer">
+  <div class="footer-glow" aria-hidden="true"></div>
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <a class="brand brand-lg" href="/" data-nav="home">
+        <span class="brand-mark"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#i-logo"/></svg></span>
+        <span class="brand-word"><strong>SES</strong><em>TV</em></span>
+      </a>
+      <p data-i18n="footer.tagline">أساطير الشاشة، بين يديك. تجربة سينمائية عربية بمعايير عالمية.</p>
+      <div class="socials">
+        <a href="https://youtube.com/Nova AI" target="_blank" rel="noopener" aria-label="YouTube">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M21.6 7.2a2.7 2.7 0 0 0-1.9-1.9C18 4.8 12 4.8 12 4.8s-6 0-7.7.5A2.7 2.7 0 0 0 2.4 7.2 28 28 0 0 0 2 12a28 28 0 0 0 .4 4.8 2.7 2.7 0 0 0 1.9 1.9c1.7.5 7.7.5 7.7.5s6 0 7.7-.5a2.7 2.7 0 0 0 1.9-1.9A28 28 0 0 0 22 12a28 28 0 0 0-.4-4.8ZM10 15.5v-7l6 3.5-6 3.5Z" fill="currentColor"/></svg>
+        </a>
+        <a href="https://t.me/" target="_blank" rel="noopener" aria-label="Telegram">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M21.9 4.3 18.9 19c-.2 1-.8 1.2-1.6.8l-4.5-3.3-2.2 2.1c-.2.2-.4.4-.9.4l.3-4.6 8.4-7.6c.4-.3-.1-.5-.6-.2L7.4 12.9 3 11.5c-1-.3-1-1 .2-1.4L20.4 3c.8-.3 1.5.2 1.5 1.3Z" fill="currentColor"/></svg>
+        </a>
+        <a href="https://github.com/" target="_blank" rel="noopener" aria-label="GitHub">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.9c-2.8.6-3.4-1.2-3.4-1.2-.4-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.3-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.7 1a9.4 9.4 0 0 1 5 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9v2.7c0 .3.2.6.7.5A10 10 0 0 0 12 2Z" fill="currentColor"/></svg>
+        </a>
+      </div>
+    </div>
+
+    <nav class="footer-col" aria-label="الموقع">
+      <h4 data-i18n="footer.site">الموقع</h4>
+      <button data-nav="home" data-i18n="nav.home">الرئيسية</button>
+      <button data-nav="movies" data-i18n="nav.movies">أفلام</button>
+      <button data-nav="series" data-i18n="nav.series">مسلسلات</button>
+      <button data-nav="browse" data-i18n="nav.browse">تصفّح</button>
+    </nav>
+
+    <nav class="footer-col" aria-label="المساعدة">
+      <h4 data-i18n="footer.help">المساعدة</h4>
+      <button data-action="about" data-i18n="footer.about">عن SES TV</button>
+      <button data-action="faq" data-i18n="footer.faq">الأسئلة الشائعة</button>
+      <button data-action="contact" data-i18n="footer.contact">تواصل معنا</button>
+      <button data-action="dmca" data-i18n="footer.dmca">حقوق الملكية</button>
+    </nav>
+
+    <div class="footer-col footer-note">
+      <h4 data-i18n="footer.note">ملاحظة</h4>
+      <p data-i18n="footer.disclaimer">SES TV واجهة عرض فقط ولا تستضيف أي محتوى على خوادمها؛ جميع المواد تأتي من مصادرها الأصلية.</p>
+      <span class="made-with" data-i18n="footer.made">تطوير: صلاح العويضي_salahalawady</span>
+    </div>
+  </div>
+
+  <div class="footer-bottom">
+    <span>© <span id="year">2026</span> SES TV — <span data-i18n="footer.rights">جميع الحقوق محفوظة</span></span>
+    <span class="footer-version">v1.0 · <span data-i18n="footer.built">تجربة سينمائية</span></span>
+  </div>
+</footer>
+
+<!-- ═══════════ Mobile nav ═══════════ -->
+<nav class="mobile-nav" aria-label="تنقل سريع">
+  <button class="mnav is-active" data-nav="home"><svg class="ico"><use href="#i-home"/></svg><span data-i18n="nav.home">الرئيسية</span></button>
+  <button class="mnav" data-nav="movies"><svg class="ico"><use href="#i-film"/></svg><span data-i18n="nav.movies">أفلام</span></button>
+  <button class="mnav" data-nav="series"><svg class="ico"><use href="#i-tv"/></svg><span data-i18n="nav.series">مسلسلات</span></button>
+  <button class="mnav" id="mSearch"><svg class="ico"><use href="#i-search"/></svg><span data-i18n="search.short">بحث</span></button>
+  <button class="mnav" data-nav="list"><svg class="ico"><use href="#i-bookmark"/></svg><span data-i18n="nav.list">قائمتي</span></button>
+</nav>
+
+<button class="back-top" id="backTop" aria-label="أعلى الصفحة"><svg class="ico"><use href="#i-arrow-up"/></svg></button>
+
+<!-- SES TV settings -->
+<section class="settings-overlay overlay" id="settingsOverlay" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden><div class="settings-panel"><header class="settings-head"><div><span class="settings-eyebrow">SES TV</span><h2 id="settingsTitle">الإعدادات</h2></div><button class="settings-close" id="settingsClose" aria-label="إغلاق">×</button></header><div class="settings-group"><div class="settings-row settings-row-label"><span class="settings-symbol">◐</span><div><strong>المظهر</strong><small>اختر الوضع المناسب لك</small></div></div><div class="theme-switch" role="group" aria-label="اختيار المظهر"><button type="button" class="theme-choice" data-theme-choice="light"><span>☀</span> الوضع النهاري</button><button type="button" class="theme-choice" data-theme-choice="dark"><span>☾</span> الوضع الليلي</button></div></div><div class="settings-group settings-about"><div class="settings-row"><span class="settings-symbol">ⓘ</span><div><strong>حول التطبيق</strong><small>SES TV · إصدار 1.0</small></div></div><div class="developer-row"><span>المطور</span><strong>صلاح العويضي_salahalawady</strong></div></div><p class="settings-footnote">واجهة مستوحاة من أسلوب iOS.</p></div></section>
+
+<!-- ═══════════ Search overlay ═══════════ -->
+<div class="overlay search-overlay" id="searchOverlay" role="dialog" aria-modal="true" aria-labelledby="searchTitle" hidden>
+  <div class="search-panel">
+    <div class="search-head">
+      <div class="search-field">
+        <svg class="ico"><use href="#i-search"/></svg>
+        <input id="searchInput" type="search" autocomplete="off" spellcheck="false"
+               placeholder="ابحث عن فيلم، مسلسل، أو نجم…" aria-label="بحث" data-i18n-ph="search.placeholder">
+        <button class="search-mic" id="searchMic" aria-label="بحث بالصوت" title="بحث بالصوت" hidden><svg class="ico"><use href="#i-mic"/></svg></button>
+        <button class="search-clear" id="searchClear" aria-label="مسح" hidden><svg class="ico"><use href="#i-close"/></svg></button>
+      </div>
+      <button class="circle-btn search-close" aria-label="إغلاق"><svg class="ico"><use href="#i-close"/></svg></button>
+    </div>
+
+    <div class="search-filters" id="searchFilters" hidden>
+      <div class="segmented" role="tablist" aria-label="نوع النتائج">
+        <button class="seg is-active" data-search-type="all">الكل</button>
+        <button class="seg" data-search-type="movie">أفلام</button>
+        <button class="seg" data-search-type="series">مسلسلات</button>
+      </div>
+      <span class="search-live-hint"><svg class="ico"><use href="#i-zap"/></svg> نتائج فورية</span>
+    </div>
+
+    <div class="search-body" id="searchIdle">
+      <div class="search-block" id="recentBlock" hidden>
+        <div class="search-block-head">
+          <h4 data-i18n="search.recent">عمليات بحث حديثة</h4>
+          <button class="link-btn" id="clearRecent" data-i18n="search.clearRecent">مسح</button>
+        </div>
+        <div class="chips" id="recentChips"></div>
+      </div>
+      <div class="search-block">
+        <div class="search-block-head">
+          <h4 data-i18n="search.trending">الأكثر بحثاً الآن</h4>
+        </div>
+        <div class="chips" id="trendingChips"></div>
+      </div>
+      <div class="search-hint">
+        <span><kbd class="kbd">Esc</kbd> <span data-i18n="search.close">إغلاق</span></span>
+        <span><kbd class="kbd">↵</kbd> <span data-i18n="search.open">فتح النتيجة</span></span>
+      </div>
+    </div>
+
+    <div class="search-results" id="searchResults" hidden>
+      <div class="search-results-head">
+        <span id="searchCount"></span>
+        <span class="search-timing" id="searchTiming"></span>
+        <span class="search-spinner" id="searchSpinner" hidden><span class="spinner sm"></span></span>
+      </div>
+      <div class="search-degraded" id="searchDegraded" hidden>
+        <svg class="ico"><use href="#i-info"/></svg>
+        <span>تعذّر الوصول للمصدر الحي — تُعرض النتائج المحمّلة على جهازك.</span>
+      </div>
+      <div class="grid grid-compact" id="searchGrid"></div>
+      <div class="grid-empty" id="searchEmpty" hidden>
+        <span class="empty-orb"><svg class="ico"><use href="#i-search"/></svg></span>
+        <h3 data-i18n="search.no">لا شيء يطابق بحثك</h3>
+        <p data-i18n="search.noText">جرّب اسم الفيلم بالإنجليزية أو كلمة أقصر.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ Detail modal ═══════════ -->
+<div class="overlay modal-overlay" id="detailOverlay" role="dialog" aria-modal="true" aria-labelledby="detailTitle" hidden>
+  <div class="detail-modal">
+    <button class="circle-btn modal-close" data-close-detail aria-label="إغلاق"><svg class="ico"><use href="#i-close"/></svg></button>
+    <div class="detail-hero">
+      <img class="detail-bg" id="detailBg" src="/assets/img/hero-cover.svg" alt="">
+      <div class="detail-hero-tint"></div>
+      <div class="detail-head">
+        <div class="detail-poster">
+          <img id="detailPoster" src="/assets/img/no-poster.svg" alt="">
+        </div>
+        <div class="detail-info">
+          <span class="kicker" id="detailType">فيلم</span>
+          <h2 class="detail-title" id="detailTitle">—</h2>
+          <div class="hero-meta" id="detailMeta"></div>
+          <p class="detail-story" id="detailStory"></p>
+          <div class="chips" id="detailGenres"></div>
+          <div class="detail-cta">
+            <button class="btn btn-primary" id="detailPlay"><svg class="ico"><use href="#i-play"/></svg> <span data-i18n="btn.watch">مشاهدة الآن</span></button>
+            <button class="btn btn-ghost" id="detailAdd"><svg class="ico"><use href="#i-plus"/></svg> <span data-i18n="btn.list">قائمتي</span></button>
+            <button class="btn btn-icon" id="detailShare" aria-label="مشاركة"><svg class="ico"><use href="#i-share"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="detail-body">
+      <div class="detail-cast" id="detailCast"></div>
+
+      <div class="seasons-block" id="seasonsBlock" hidden>
+        <div class="seasons-head">
+          <h3 data-i18n="detail.seasons">المواسم</h3>
+          <span class="muted" id="seasonCount"></span>
+        </div>
+        <div class="season-strip" id="seasonStrip"></div>
+        <div class="episodes-head">
+          <h4 id="episodesTitle" data-i18n="detail.episodes">الحلقات</h4>
+          <div class="episodes-actions">
+            <button class="link-btn" id="playFirstEpisode"><svg class="ico"><use href="#i-play"/></svg> <span data-i18n="detail.playFirst">شاهد أول حلقة</span></button>
+          </div>
+        </div>
+        <div class="episodes" id="episodesGrid"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ Player modal ═══════════ -->
+<div class="overlay player-overlay" id="playerOverlay" role="dialog" aria-modal="true" aria-labelledby="playerTitle" hidden>
+  <div class="player-shell">
+    <div class="player-head">
+      <div class="player-titles">
+        <span class="kicker" data-i18n="player.now">الآن يُعرض</span>
+        <h3 id="playerTitle">—</h3>
+      </div>
+      <div class="player-actions">
+        <button class="circle-btn" id="playerCopy" title="نسخ رابط المشاهدة" aria-label="نسخ الرابط"><svg class="ico"><use href="#i-copy"/></svg></button>
+        <button class="circle-btn" id="playerDownload" title="فتح رابط التحميل" aria-label="تحميل"><svg class="ico"><use href="#i-download"/></svg></button>
+        <button class="circle-btn" data-close-player aria-label="إغلاق"><svg class="ico"><use href="#i-close"/></svg></button>
+      </div>
+    </div>
+    <div class="player-stage">
+      <div class="player-loading" id="playerLoading">
+        <span class="spinner"></span>
+        <span data-i18n="player.loading">جارٍ تجهيز السيرفر…</span>
+      </div>
+      <video id="novaVideo" class="player-video" playsinline controls></video>
+      <div class="player-volume-control" id="playerVolumeControl">
+        <button class="player-volume-settings" id="playerVolumeToggle" type="button" aria-haspopup="true" aria-expanded="false" aria-label="إعدادات مستوى الصوت" title="مستوى الصوت">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm0 2a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM19.4 13.5a7.6 7.6 0 0 0 0-3l1.7-1.3-1.7-3-2 .8a7.7 7.7 0 0 0-2.6-1.5L14.5 3h-5l-.3 2.5a7.7 7.7 0 0 0-2.6 1.5l-2-.8-1.7 3 1.7 1.3a7.6 7.6 0 0 0 0 3l-1.7 1.3 1.7 3 2-.8a7.7 7.7 0 0 0 2.6 1.5l.3 2.5h5l.3-2.5a7.7 7.7 0 0 0 2.6-1.5l2 .8 1.7-3-1.7-1.3Z" fill="currentColor"/></svg>
+        </button>
+        <div class="player-volume-menu" id="playerVolumeMenu" role="menu" aria-label="مستوى الصوت" hidden>
+          <strong data-i18n="player.volumeLevel">مستوى الصوت</strong>
+          <button type="button" role="menuitemradio" data-volume-level="0.25" aria-checked="false">25%</button>
+          <button type="button" role="menuitemradio" data-volume-level="0.5" aria-checked="false">50%</button>
+          <button type="button" role="menuitemradio" data-volume-level="0.75" aria-checked="false">75%</button>
+          <button type="button" role="menuitemradio" data-volume-level="1" aria-checked="true">100%</button>
+        </div>
+      </div>
+      <div class="player-error" id="playerError" hidden>
+        <svg class="ico"><use href="#i-info"/></svg>
+        <h4 data-i18n="player.errTitle">تعذّر تشغيل السيرفر</h4>
+        <p data-i18n="player.errText">جرّب مرة أخرى، أو اختر عملاً آخر — قد يكون المصدر غير متاح مؤقتاً.</p>
+        <button class="btn btn-primary btn-sm" id="playerRetry" data-i18n="btn.retry">إعادة المحاولة</button>
+      </div>
+    </div>
+    <div class="player-foot">
+      <span class="player-quality" id="playerQuality">AUTO · HLS</span>
+      <div class="player-sources" id="playerSources"></div>
+      <span class="player-note" data-i18n="player.note">المصدر خارجي · قد يتغيّر الرابط تلقائياً</span>
+      <div class="player-description" id="playerDescription" aria-label="وصف العمل"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ Toasts ═══════════ -->
+<div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+<noscript>
+  <div class="noscript">يحتاج SES TV إلى تفعيل JavaScript لعرض الأفلام والمسلسلات.</div>
+</noscript>
+
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js" defer></script>
+<script src="https://cdn.plyr.io/3.7.8/plyr.polyfilled.js" defer></script>
+<script src="/assets/js/main.js?v=ses-tv-mono-20261210" defer></script>
+</body>
+</html>

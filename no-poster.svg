@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="750" viewBox="0 0 500 750">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b0e18"/><stop offset="0.55" stop-color="#121529"/><stop offset="1" stop-color="#07080f"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.3" cy="0.2" r="0.8">
+      <stop offset="0" stop-color="#6d5bff" stop-opacity="0.38"/><stop offset="1" stop-color="#6d5bff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="0.85" cy="0.9" r="0.7">
+      <stop offset="0" stop-color="#f3c874" stop-opacity="0.22"/><stop offset="1" stop-color="#f3c874" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f3c874"/><stop offset="0.5" stop-color="#fff1cf"/><stop offset="1" stop-color="#b3802f"/>
+    </linearGradient>
+  </defs>
+  <rect width="500" height="750" fill="url(#bg)"/>
+  <rect width="500" height="750" fill="url(#glow)"/>
+  <rect width="500" height="750" fill="url(#glow2)"/>
+  <g opacity="0.5" fill="none" stroke="#f3c874" stroke-width="1">
+    <rect x="150" y="290" width="200" height="150" rx="14"/>
+    <rect x="150" y="290" width="200" height="150" rx="14" transform="rotate(8 250 365)" opacity="0.4"/>
+    <rect x="150" y="290" width="200" height="150" rx="14" transform="rotate(-8 250 365)" opacity="0.4"/>
+  </g>
+  <path d="M232 330 L292 365 L232 400 Z" fill="url(#gold)" opacity="0.9"/>
+  <text x="250" y="545" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="20" letter-spacing="7" fill="#f3c874" opacity="0.85">NOVA CINEMA</text>
+  <text x="250" y="585" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="13" letter-spacing="3" fill="#9aa1b5">POSTER UNAVAILABLE</text>
+  <rect x="0.5" y="0.5" width="499" height="749" fill="none" stroke="#f3c874" stroke-opacity="0.18"/>
+</svg>
